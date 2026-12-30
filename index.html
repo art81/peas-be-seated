@@ -74,9 +74,10 @@ window.PEAS_ACCOUNT = null;
   // The art, the sound and the program travel inside ordinary script files, because some viewers are not sent raw data files.
   // Each one holds a piece of a file packed with zstd, as text (13 bits in two of 91 letters, see build.py), and puts it in PEAS.data[n] or PEAS.code[n].
   window.PEAS = {data: [], code: []};
-  const addScript = url => new Promise((done, failed) => {
+  // On a shaky connection a piece gets lost now and then, so each has four goes before the game gives up.
+  const addScript = (url, goes = 4) => new Promise((done, failed) => {
     const tag = document.createElement('script');
-    tag.src = url; tag.onload = () => { tag.remove(); done(); }; tag.onerror = () => failed('could not download ' + url);
+    tag.src = url; tag.onload = () => { tag.remove(); done(); }; tag.onerror = () => { tag.remove(); if (goes > 1) setTimeout(() => addScript(url, goes - 1).then(done, failed), (5 - goes) * 2000); else failed('a piece of it did not arrive. Check the connection and open the page again. (' + url + ')'); };
     document.body.append(tag);
   });
   const worth = new Uint8Array(127);

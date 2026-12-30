@@ -34,7 +34,8 @@ p { margin: 0; max-width: 320px }
 </div>
 <script>
 // Written by build.py: how many script files hold the art and sound ("data") and the program ("code"), how many bytes each of the two is packed and unpacked, and the size of the download.
-const BUILD = {data: 10, code: 2, dataBytes: [47016335, 233076270], codeBytes: [6150616, 24741263], megabytes: 66, engineering: false, version: 'ba2b5307e6'};
+const BUILD = {data: 10, code: 2, dataBytes: [47017067, 233076086], codeBytes: [6150564, 24742500], megabytes: 66, made: '30 Dec 2026, 17:36', engineering: false, version: 'f0ab6381b8'};
+window.peasVersion = BUILD.made;   // shown on the page Credits and privacy
 window.peasTests = BUILD.engineering;   // the testing tools are awake from the start (Game.Engineering). For players they are asleep, until an admin wakes them in Settings
 // The Firebase project for the accounts (Unity/Assets/Resources/account.json), or null as long as there is none. It is an address, not a secret: what protects the saves are the rules there.
 window.PEAS_ACCOUNT = {"apiKey": "AIzaSyCwIpk-Sp77i9LEtYZg8FtaI3ul0c4PfwA", "projectId": "peas-be-seated", "authDomain": "peas-be-seated.firebaseapp.com"};
@@ -44,6 +45,23 @@ window.PEAS_ACCOUNT = {"apiKey": "AIzaSyCwIpk-Sp77i9LEtYZg8FtaI3ul0c4PfwA", "pro
   // otherwise a browser that still has some of the last one would put two halves together that don't fit.
   let framed = window.top !== window.self; try { framed = framed && window.top.location.host !== location.host; } catch (e) { /* it may not even ask */ }
   const file = name => 'game/' + name + (framed || !BUILD.version ? '' : '?v=' + BUILD.version);
+
+  // A tab can stay open for days, and a browser may hand out a page it has kept, so somebody could go on with old mistakes in the game. So the page asks for the number of the newest version when it is opened, and whenever somebody comes back to it.
+  // If it is another one, everything starts over with that: right away while it is still loading, and later as soon as the game says that nobody is in the middle of something (Game.Renew). Once for each version: should the old page come back again, that has to do.
+  const download = window.fetch.bind(window);
+  const look = async () => {
+    if (framed || !BUILD.version || BUILD.engineering || document.hidden || window.peasNewer) return;
+    try {
+      const found = /engineering: false, version: '(\w+)'/.exec(await (await download('./?look=' + Date.now(), {cache: 'no-store'})).text());
+      if (found && found[1] !== BUILD.version && sessionStorage.getItem('peas-newer') !== found[1]) window.peasNewer = found[1];
+    } catch (e) { /* no connection, or a browser that keeps nothing: the game goes on as it is */ }
+  };
+  window.peasRenew = async () => {
+    sessionStorage.setItem('peas-newer', window.peasNewer); window.peasNewer = '';
+    try { await download(location.pathname, {cache: 'reload'}); } catch (e) { /* then the browser asks by itself */ }
+    location.reload();
+  };
+  document.addEventListener('visibilitychange', look); look().then(() => { if (window.peasNewer && document.getElementById('load')) window.peasRenew(); });
 
   const $ = id => document.getElementById(id);
   const canvas = $('c'), pod = $('pod'), message = $('msg');
@@ -98,7 +116,6 @@ window.PEAS_ACCOUNT = {"apiKey": "AIzaSyCwIpk-Sp77i9LEtYZg8FtaI3ul0c4PfwA", "pro
 
   // Unity asks for its two big files by name. It is handed the unpacked bytes in place of a download.
   const files = {};
-  const download = window.fetch.bind(window);
   window.fetch = (what, ...rest) => {
     const name = String(what && what.url || what).split('/').pop(), given = files[name];
     if (!given) return download(what, ...rest);

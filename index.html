@@ -34,10 +34,10 @@ p { margin: 0; max-width: 320px }
 </div>
 <script>
 // Written by build.py: how many script files hold the art and sound ("data") and the program ("code"), how many bytes each of the two is packed and unpacked, and the size of the download.
-const BUILD = {data: 10, code: 2, dataBytes: [46931513, 232617886], codeBytes: [6147394, 24728973], megabytes: 66, engineering: false, version: '47010f95ab'};
+const BUILD = {data: 10, code: 2, dataBytes: [46908317, 232643630], codeBytes: [6149851, 24738163], megabytes: 66, engineering: false, version: '504cad5828'};
 window.peasTests = BUILD.engineering;   // the testing tools are awake from the start (Game.Engineering). For players they are asleep, until an admin wakes them in Settings
 // The Firebase project for the accounts (Unity/Assets/Resources/account.json), or null as long as there is none. It is an address, not a secret: what protects the saves are the rules there.
-window.PEAS_ACCOUNT = null;
+window.PEAS_ACCOUNT = {"apiKey": "AIzaSyCwIpk-Sp77i9LEtYZg8FtaI3ul0c4PfwA", "projectId": "peas-be-seated", "authDomain": "peas-be-seated.firebaseapp.com"};
 
 {
   // Shown inside a page from another address? There every version of the game has an address of its own. At the game's own address the files keep their names, so each asks for its version:

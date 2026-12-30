@@ -34,7 +34,7 @@ p { margin: 0; max-width: 320px }
 </div>
 <script>
 // Written by build.py: how many script files hold the art and sound ("data") and the program ("code"), how many bytes each of the two is packed and unpacked, and the size of the download.
-const BUILD = {data: 10, code: 2, dataBytes: [46908317, 232643630], codeBytes: [6149851, 24738163], megabytes: 66, engineering: false, version: '504cad5828'};
+const BUILD = {data: 10, code: 2, dataBytes: [47016335, 233076270], codeBytes: [6150616, 24741263], megabytes: 66, engineering: false, version: 'ba2b5307e6'};
 window.peasTests = BUILD.engineering;   // the testing tools are awake from the start (Game.Engineering). For players they are asleep, until an admin wakes them in Settings
 // The Firebase project for the accounts (Unity/Assets/Resources/account.json), or null as long as there is none. It is an address, not a secret: what protects the saves are the rules there.
 window.PEAS_ACCOUNT = {"apiKey": "AIzaSyCwIpk-Sp77i9LEtYZg8FtaI3ul0c4PfwA", "projectId": "peas-be-seated", "authDomain": "peas-be-seated.firebaseapp.com"};
@@ -105,6 +105,10 @@ window.PEAS_ACCOUNT = {"apiKey": "AIzaSyCwIpk-Sp77i9LEtYZg8FtaI3ul0c4PfwA", "pro
     delete files[name];   // Unity keeps a copy of its own for as long as the game runs, and on a phone there is no room for two
     return Promise.resolve(new Response(given.bytes, {headers: {'Content-Type': given.type, 'Content-Length': String(given.bytes.length)}}));
   };
+
+  // How often this browser lets a page draw. A phone that saves its battery says 30 times a second, and then the game mustn't think that it is too slow (Sharpness.cs). While it loads there are gaps too, so the short waits count.
+  const waits = []; let drew = 0; const beat = now => { if (drew) waits.push(now - drew); drew = now; if ($('load')) requestAnimationFrame(beat); }; requestAnimationFrame(beat);
+  window.peasBeat = () => waits.length < 20 ? 0 : waits.sort((a, b) => a - b)[waits.length >> 2] / 1000;
 
   const packs = [];
   for (let i = 1; i <= BUILD.data; i++) packs.push(file('data' + i + '.js'));

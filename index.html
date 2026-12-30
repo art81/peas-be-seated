@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Peas Be Seated</title>
+<meta name="claude:search" content="Peas Be Seated is an original 3D restaurant time management game made in Unity. You play Beetrice, a beetroot waitress, seating and serving fruit and vegetable guests who eat human food like spaghetti and sushi. One little town full of restaurants, each with ten shifts, star goals and something new to do, a short practice for new players, endless shifts, upgrades, outfits for Beetrice and new floors, played by tapping and dragging on a phone held upright or with the mouse in a desktop window. Progress saves by itself, also in the middle of a shift, with an account or a save code to take it along to another device.">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<link rel="icon" href="game/icon.png">
+<link rel="apple-touch-icon" href="game/icon.png">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Poppins:wght@600;800&display=swap">
+<style>
+:root { color-scheme: dark }
+html, body { margin: 0; height: 100%; background: #4d1f1c; color: #fff3d6; font: 600 16px/1.45 Poppins, system-ui, sans-serif; overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none; overscroll-behavior: none }
+/* The game fills the window, whatever its shape. It lays itself out: a phone held upright is filled edge to edge, and a wide
+   desktop window shows the whole room in the middle with the same buttons around it. */
+#app { position: fixed; inset: 0; height: 100dvh }
+canvas { width: 100%; height: 100%; display: block; outline: none }
+#load { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 22px; padding: 20px; text-align: center; background: #4d1f1c }
+h1 { margin: 0 }
+h1 img { display: block; width: min(86vw, 420px, 60vh); height: auto }
+#pod { display: flex; gap: 6px; background: #2c6b2b; border: 6px solid #3f8f3a; border-radius: 40px; padding: 8px 12px }
+#pod i, #pod b { display: block; width: 24px; height: 24px; border-radius: 50%; background: #1d4a1f }
+#pod b { background: #8fd14f; opacity: 0 }
+p { margin: 0; max-width: 320px }
+#note { color: #ffc83d }
+</style></head>
+<body>
+<div id="app">
+  <canvas id="c" tabindex="-1" aria-label="Peas Be Seated game"></canvas>
+  <div id="load">
+    <h1><img src="game/logo.webp" width="1024" height="679" alt="Peas Be Seated"></h1>
+    <div id="pod" role="progressbar" aria-label="Loading"></div>
+    <p id="msg">Setting the tables.</p>
+    <p id="note" hidden>Engineering: every shift is open and lends you upgrades, and nothing is saved.</p>
+  </div>
+</div>
+<script>
+// Written by build.py: how many script files hold the art and sound ("data") and the program ("code"), how many bytes each of the two is packed and unpacked, and the size of the download.
+const BUILD = {data: 10, code: 2, dataBytes: [46931513, 232617886], codeBytes: [6147394, 24728973], megabytes: 66, engineering: false, version: '47010f95ab'};
+window.peasTests = BUILD.engineering;   // the testing tools are awake from the start (Game.Engineering). For players they are asleep, until an admin wakes them in Settings
+// The Firebase project for the accounts (Unity/Assets/Resources/account.json), or null as long as there is none. It is an address, not a secret: what protects the saves are the rules there.
+window.PEAS_ACCOUNT = null;
+
+{
+  // Shown inside a page from another address? There every version of the game has an address of its own. At the game's own address the files keep their names, so each asks for its version:
+  // otherwise a browser that still has some of the last one would put two halves together that don't fit.
+  let framed = window.top !== window.self; try { framed = framed && window.top.location.host !== location.host; } catch (e) { /* it may not even ask */ }
+  const file = name => 'game/' + name + (framed || !BUILD.version ? '' : '?v=' + BUILD.version);
+
+  const $ = id => document.getElementById(id);
+  const canvas = $('c'), pod = $('pod'), message = $('msg');
+
+  // The loading bar is a pea pod: eight peas that light up one by one. It goes by time: what has gone by against what is likely still to come,
+  // because Unity says "nine tenths" as soon as it has its files, and then needs seconds to start. expect() is told how many seconds are left,
+  // as often as there is a better guess. In between the browser moves the peas by itself, also while the start keeps this page busy.
+  pod.innerHTML = '<i><b></b></i>'.repeat(8);
+  const clock = () => performance.now() / 1000, opened = clock();
+  let share = 0, asked = opened, need = 20;
+  const expect = left => {
+    const now = clock(); share = Math.min(.97, share + (1 - share) * (now - asked) / need); asked = now; need = Math.max(left, .5);
+    const whole = need / (1 - share);   // how long all eight would take at this pace
+    [...pod.children].forEach((pea, i) => {
+      const lamp = pea.firstChild, wait = Math.max(0, i / 8 - share) * whole, on = Math.min(1, Math.max(0, share * 8 - i));
+      lamp.getAnimations().forEach(a => a.cancel());
+      lamp.animate({opacity: [on, 1]}, {delay: wait * 1000, duration: (1 - on) * whole / 8 * 1000, fill: 'both'});
+    });
+    pod.setAttribute('aria-valuenow', Math.round(share * 100));
+  };
+  // How long this computer needs to unpack the files and to start, from the last visit. The first time it is a guess, put right after the unpacking.
+  let last = [1.5, 0]; try { last = JSON.parse(localStorage.getItem('peas-start')) || last; } catch (e) { /* a viewer that remembers nothing */ }
+  const starting = unpacking => last[1] || 2.5 + 1.5 * unpacking;
+  const fail = why => { message.textContent = 'The game could not start: ' + String(why && why.message || why).slice(0, 160); };
+  message.textContent = 'Setting the tables. The first visit downloads about ' + BUILD.megabytes + ' MB.';
+  $('note').hidden = !BUILD.engineering;
+
+  // The art, the sound and the program travel inside ordinary script files, because some viewers are not sent raw data files.
+  // Each one holds a piece of a file packed with zstd, as text (13 bits in two of 91 letters, see build.py), and puts it in PEAS.data[n] or PEAS.code[n].
+  window.PEAS = {data: [], code: []};
+  const addScript = url => new Promise((done, failed) => {
+    const tag = document.createElement('script');
+    tag.src = url; tag.onload = () => { tag.remove(); done(); }; tag.onerror = () => failed('could not download ' + url);
+    document.body.append(tag);
+  });
+  const worth = new Uint8Array(127);
+  for (let c = 33, n = 0; c < 127; c++) if (c !== 34 && c !== 39 && c !== 92) worth[c] = n++;
+  const unpack = async name => {
+    const [packed, size] = BUILD[name + 'Bytes'], bytes = new Uint8Array(packed + 16); let o = 0;
+    for (const text of window.PEAS[name]) {
+      for (let i = 0, held = 0, bits = 0; i < text.length; i += 2) {
+        held |= (worth[text.charCodeAt(i)] + 91 * worth[text.charCodeAt(i + 1)]) << bits;
+        for (bits += 13; bits >= 8; bits -= 8) { bytes[o++] = held; held >>>= 8; }
+      }
+      await new Promise(done => setTimeout(done));   // let the browser draw in between
+    }
+    window.PEAS[name] = null;
+    const all = window.unzstd(bytes.subarray(0, packed), size);
+    return name === 'data' ? window.uncomb(all) : all;   // the models in it were put in an order that packs well
+  };
+
+  // Unity asks for its two big files by name. It is handed the unpacked bytes in place of a download.
+  const files = {};
+  const download = window.fetch.bind(window);
+  window.fetch = (what, ...rest) => {
+    const name = String(what && what.url || what).split('/').pop(), given = files[name];
+    if (!given) return download(what, ...rest);
+    delete files[name];   // Unity keeps a copy of its own for as long as the game runs, and on a phone there is no room for two
+    return Promise.resolve(new Response(given.bytes, {headers: {'Content-Type': given.type, 'Content-Length': String(given.bytes.length)}}));
+  };
+
+  const packs = [];
+  for (let i = 1; i <= BUILD.data; i++) packs.push(file('data' + i + '.js'));
+  for (let i = 1; i <= BUILD.code; i++) packs.push(file('code' + i + '.js'));
+  // Three at a time: as fast as all at once, but then they don't all arrive together at the very end. One that is on its way counts as half there.
+  const total = packs.length, atOnce = 3; let arrived = 0, begun;
+  const guess = () => { const there = arrived + Math.min(atOnce, total - arrived) / 2, spent = clock() - opened; expect((arrived ? spent / there * (total - there) : Math.max(12 - spent, spent * (total / atOnce - 1))) + last[0] + starting(last[0])); };
+  const some = async () => { while (packs.length) { await addScript(packs.shift()); arrived++; guess(); } };
+  guess(); const guessing = setInterval(guess, 500);
+  Promise.all([addScript(file('unzstd.js')), addScript(file('loader.js')), ...[...Array(atOnce)].map(some)])
+    .then(async () => {
+      clearInterval(guessing); begun = clock(); expect(last[0] + starting(last[0]));
+      files['peas.data'] = {bytes: await unpack('data'), type: 'application/octet-stream'};
+      files['peas.wasm'] = {bytes: await unpack('code'), type: 'application/wasm'};
+      last[0] = clock() - begun; begun = clock(); expect(starting(last[0]));
+      return createUnityInstance(canvas, {
+        dataUrl: 'peas.data', frameworkUrl: file('framework.js'), codeUrl: 'peas.wasm', streamingAssetsUrl: 'StreamingAssets',
+        companyName: 'Peas Be Seated', productName: 'Peas Be Seated', productVersion: '1.0',
+        // every dot of the screen to begin with; Picture.cs takes over once the game runs
+        devicePixelRatio: window.devicePixelRatio || 1, matchWebGLToCanvasSize: true,
+        showBanner: (text, kind) => { if (kind === 'error') fail(text); },
+      });
+    })
+    .then(game => {
+      window.game = game; $('load').remove();
+      if (window.PEAS_ACCOUNT && !framed && !window.peasSignIn) import('./' + file('signin.js')).catch(() => { /* no connection to Google: then the game has no sign-in button this time, and everything else works */ });
+      try { localStorage.setItem('peas-start', JSON.stringify([last[0], clock() - begun])); } catch (e) { /* then it guesses again next time */ }
+    })
+    .catch(fail);
+
+  document.addEventListener('gesturestart', event => event.preventDefault());
+}
+</script>
+</body></html>

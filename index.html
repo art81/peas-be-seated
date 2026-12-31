@@ -34,7 +34,7 @@ p { margin: 0; max-width: 320px }
 </div>
 <script>
 // Written by build.py: how many script files hold the art and sound ("data") and the program ("code"), how many bytes each of the two is packed and unpacked, and the size of the download.
-const BUILD = {data: 10, code: 2, dataBytes: [47635664, 233717270], codeBytes: [6153555, 24753909], megabytes: 67, made: '30 Dec 2026, 19:51', engineering: false, version: '1660bf510d'};
+const BUILD = {data: 10, code: 2, dataBytes: [47743404, 233731746], codeBytes: [6159691, 24778227], megabytes: 67, made: '30 Dec 2026, 22:03', engineering: false, version: 'b61147397f'};
 window.peasVersion = BUILD.made;   // shown on the page Credits and privacy
 window.peasTests = BUILD.engineering;   // the testing tools are awake from the start (Game.Engineering). For players they are asleep, until an admin wakes them in Settings
 // The Firebase project for the accounts (Unity/Assets/Resources/account.json), or null as long as there is none. It is an address, not a secret: what protects the saves are the rules there.
@@ -53,14 +53,11 @@ window.PEAS_ACCOUNT = {"apiKey": "AIzaSyCwIpk-Sp77i9LEtYZg8FtaI3ul0c4PfwA", "pro
     if (framed || !BUILD.version || BUILD.engineering || document.hidden || window.peasNewer) return;
     try {
       const found = /engineering: false, version: '(\w+)'/.exec(await (await download('./?look=' + Date.now(), {cache: 'no-store'})).text());
-      if (found && found[1] !== BUILD.version && sessionStorage.getItem('peas-newer') !== found[1]) window.peasNewer = found[1];
+      if (!found || found[1] === BUILD.version || sessionStorage.getItem('peas-newer') === found[1]) return;
+      await download(location.pathname, {cache: 'reload'}); window.peasNewer = found[1];   // the browser has the new page before the game hears of it: so starting over takes no time in which a shift could begin
     } catch (e) { /* no connection, or a browser that keeps nothing: the game goes on as it is */ }
   };
-  window.peasRenew = async () => {
-    sessionStorage.setItem('peas-newer', window.peasNewer); window.peasNewer = '';
-    try { await download(location.pathname, {cache: 'reload'}); } catch (e) { /* then the browser asks by itself */ }
-    location.reload();
-  };
+  window.peasRenew = () => { sessionStorage.setItem('peas-newer', window.peasNewer); window.peasNewer = ''; location.reload(); };
   document.addEventListener('visibilitychange', look); look().then(() => { if (window.peasNewer && document.getElementById('load')) window.peasRenew(); });
 
   const $ = id => document.getElementById(id);
@@ -85,7 +82,13 @@ window.PEAS_ACCOUNT = {"apiKey": "AIzaSyCwIpk-Sp77i9LEtYZg8FtaI3ul0c4PfwA", "pro
   // How long this computer needs to unpack the files and to start, from the last visit. The first time it is a guess, put right after the unpacking.
   let last = [1.5, 0]; try { last = JSON.parse(localStorage.getItem('peas-start')) || last; } catch (e) { /* a viewer that remembers nothing */ }
   const starting = unpacking => last[1] || 2.5 + 1.5 * unpacking;
-  const fail = why => { message.textContent = 'The game could not start: ' + String(why && why.message || why).slice(0, 160); };
+  const cover = $('load');
+  // After the start this page is gone, so it comes back, and a tap opens the game again. Everything is written down by then, the shift too.
+  const fail = why => {
+    message.textContent = (window.game ? 'The game has stopped. Tap to go on. ' : 'The game could not start: ') + String(why && why.message || why).slice(0, 160);
+    if (!cover.isConnected) { pod.remove(); cover.onclick = () => location.reload(); document.body.append(cover); }
+  };
+  canvas.addEventListener('webglcontextlost', () => { if (window.game) fail('(The browser has taken its memory back.)'); });
   message.textContent = 'Setting the tables. The first visit downloads about ' + BUILD.megabytes + ' MB.';
   $('note').hidden = !BUILD.engineering;
 
@@ -150,7 +153,7 @@ window.PEAS_ACCOUNT = {"apiKey": "AIzaSyCwIpk-Sp77i9LEtYZg8FtaI3ul0c4PfwA", "pro
       });
     })
     .then(game => {
-      window.game = game; $('load').remove();
+      window.game = game; cover.remove();
       if (window.PEAS_ACCOUNT && !framed && !window.peasSignIn) import('./' + file('signin.js')).catch(() => { /* no connection to Google: then the game has no sign-in button this time, and everything else works */ });
       try { localStorage.setItem('peas-start', JSON.stringify([last[0], clock() - begun])); } catch (e) { /* then it guesses again next time */ }
     })

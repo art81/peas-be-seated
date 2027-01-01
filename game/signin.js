@@ -10,21 +10,22 @@ const auth = initializeAuth(initializeApp(window.PEAS_ACCOUNT), {persistence: in
 const google = new GoogleAuthProvider();
 google.setCustomParameters({prompt: 'select_account'});   // on a computer that several people use, one wants to be asked
 
-const pair = "That email and password don't go together. If you signed in with Google before, use the Google button.";
+const pair = 'mail-wrong-pair';
 const why = {
-  'auth/popup-blocked': 'Your browser stopped the sign-in window. Allow pop-ups for this page and try again.',
+  'auth/popup-blocked': 'mail-popup-blocked',
   'auth/popup-closed-by-user': '', 'auth/cancelled-popup-request': '', 'auth/user-cancelled': '',   // they changed their mind
-  'auth/network-request-failed': 'There is no connection right now.',
-  'auth/web-storage-unsupported': 'This browser blocks what signing in needs. A private window?',
-  'auth/user-disabled': 'This account has been switched off.',
+  'auth/network-request-failed': 'mail-no-connection',
+  'auth/web-storage-unsupported': 'mail-browser-blocks',
+  'auth/user-disabled': 'mail-switched-off',
   'auth/invalid-credential': pair, 'auth/invalid-login-credentials': pair, 'auth/wrong-password': pair, 'auth/user-not-found': pair,
-  'auth/email-already-in-use': 'This email has an account already. Sign in with your password, or with Google if you began that way.',
-  'auth/weak-password': 'The password needs at least 6 characters.', 'auth/password-does-not-meet-requirements': 'That password is too easy to guess. Make it longer.', 'auth/missing-password': 'The password is missing.',
-  'auth/invalid-email': "That doesn't look like an email address.", 'auth/missing-email': 'Your email address is missing.',
-  'auth/too-many-requests': 'Too many tries. Wait a few minutes, then try again.',
-  'auth/operation-not-allowed': "Email sign-in isn't switched on yet. Use Google for now.",
+  'auth/email-already-in-use': 'mail-has-account',
+  'auth/weak-password': 'mail-short-password', 'auth/password-does-not-meet-requirements': 'mail-easy-password', 'auth/missing-password': 'mail-no-password',
+  'auth/invalid-email': 'mail-not-an-address', 'auth/missing-email': 'mail-no-address',
+  'auth/too-many-requests': 'mail-too-many-tries',
+  'auth/operation-not-allowed': 'mail-not-on',
 };
-const trouble = e => why[e.code] ?? 'Signing in did not work (' + (e.code || e.message || e) + '). Try again in a moment.';
+const say = window.peasSay;   // the words are in Unity/Assets/Resources/Words/loading.txt, and these are their names there
+const trouble = e => e.code in why ? why[e.code] && say(why[e.code]) : say('mail-other-trouble', {what: e.code || e.message || e});
 // What the game gets, and Cloud.Key reads
 const key = async (user, more) => ({uid: user.uid, mail: user.email || '', refresh: user.refreshToken, id: await user.getIdToken(true), trouble: '', ...more});
 
@@ -50,43 +51,43 @@ const STYLE = `
 .peas-mail button { appearance: none; border: 0; border-radius: .9em; padding: .6em; background: none; color: #5c3a2b; font: inherit; font-size: .9em; cursor: pointer }
 .peas-mail .go { background: #ffc83d; color: #3a1d16; font-size: 1.15em; font-weight: 800; box-shadow: 0 4px 0 #3a1d16; margin-bottom: 4px } .peas-mail .go:active { transform: translateY(3px); box-shadow: 0 1px 0 #3a1d16 } .peas-mail .go[disabled] { opacity: .6 } .peas-mail .end { background: #d9402f; color: #fff3d6 }
 .peas-mail .more { background: #ecd3a0; color: #3a1d16 } .peas-mail .quiet { padding: .25em; text-decoration: underline; text-underline-offset: .2em } .peas-mail [hidden] { display: none }`;
-const FORM = `<form novalidate><h2></h2><p class="says"></p>
-<label>Email<input name="email" type="email" inputmode="email" autocomplete="username" autocapitalize="off" autocorrect="off" spellcheck="false"></label>
-<label>Password<span><input name="password" type="password" autocapitalize="off" autocorrect="off" spellcheck="false"><button type="button" class="show">Show</button></span></label>
-<p class="wrong" role="alert"></p><button class="go"></button><button type="button" class="quiet forgot">Forgot your password?</button><button type="button" class="more turn"></button><button type="button" class="more cancel">Cancel</button></form>`;
+const FORM = () => `<form novalidate><h2></h2><p class="says"></p>
+<label>${say('mail-email')}<input name="email" type="email" inputmode="email" autocomplete="username" autocapitalize="off" autocorrect="off" spellcheck="false"></label>
+<label>${say('mail-password')}<span><input name="password" type="password" autocapitalize="off" autocorrect="off" spellcheck="false"><button type="button" class="show">${say('mail-show')}</button></span></label>
+<p class="wrong" role="alert"></p><button class="go"></button><button type="button" class="quiet forgot">${say('mail-forgot')}</button><button type="button" class="more turn"></button><button type="button" class="more cancel">${say('mail-cancel')}</button></form>`;
 const PAGES = {   // title, what it says, the button, and the way to the other page
-  in: ['Sign in', '', 'Sign in', 'New here? Make an account'],
-  new: ['New account', 'Choose a password with at least 6 characters.', 'Make my account', 'I have an account already'],
-  end: ['Delete your account?', 'Type your password to delete the account and the progress saved in it. That is for good.', 'Delete it', ''],
+  in: ['mail-sign-in', '', 'mail-sign-in', 'mail-new-here'],
+  new: ['mail-new-account', 'mail-choose', 'mail-make', 'mail-have'],
+  end: ['mail-delete-title', 'mail-delete-says', 'mail-delete', ''],
 };
 // who: the email address that stands there already. end: the account is to be deleted, so it has to be this one.
 window.peasMail = (who, end) => new Promise(done => {
   if (!document.getElementById('peas-mail')) document.head.append(Object.assign(document.createElement('style'), {id: 'peas-mail', textContent: STYLE}));
-  const over = Object.assign(document.createElement('div'), {className: 'peas-mail', innerHTML: FORM}), form = over.firstElementChild, $ = name => form.querySelector(name), {email, password} = form.elements;
+  const over = Object.assign(document.createElement('div'), {className: 'peas-mail', innerHTML: FORM()}), form = over.firstElementChild, $ = name => form.querySelector(name), {email, password} = form.elements;
   let page, busy = false;
-  const say = (wrong, says) => { $('.wrong').textContent = wrong; if (says !== undefined) $('.says').textContent = says; };
+  const tell = (wrong, says) => { $('.wrong').textContent = wrong; if (says !== undefined) $('.says').textContent = says; };
   const turn = to => {
-    page = to; const [title, says, go, other] = PAGES[to]; $('h2').textContent = title; $('.go').textContent = go; $('.go').classList.toggle('end', to === 'end'); $('.turn').textContent = other; $('.turn').hidden = !other; $('.forgot').hidden = to === 'new';
-    password.autocomplete = to === 'new' ? 'new-password' : 'current-password'; say('', says);
+    page = to; const [title, says, go, other] = PAGES[to]; $('h2').textContent = say(title); $('.go').textContent = say(go); $('.go').classList.toggle('end', to === 'end'); $('.turn').textContent = other && say(other); $('.turn').hidden = !other; $('.forgot').hidden = to === 'new';
+    password.autocomplete = to === 'new' ? 'new-password' : 'current-password'; tell('', says && say(says));
   };
   const close = answer => { over.remove(); done(answer); };
   const work = async what => {   // one thing at a time, and what goes wrong is said in the form
-    if (busy) return; busy = true; const go = $('.go'), was = go.textContent; go.disabled = true; go.textContent = 'One moment...'; say('');
-    try { await what(); } catch (e) { say(page === 'end' && why[e.code] === pair ? "That isn't the password of this account." : trouble(e)); }
+    if (busy) return; busy = true; const go = $('.go'), was = go.textContent; go.disabled = true; go.textContent = say('mail-one-moment'); tell('');
+    try { await what(); } catch (e) { tell(page === 'end' && why[e.code] === pair ? say('mail-wrong-password') : trouble(e)); }
     busy = false; go.disabled = false; go.textContent = was;
   };
   form.onsubmit = event => {
-    event.preventDefault(); const mail = email.value.trim(), word = password.value; if (!mail || !word) { say(why[mail ? 'auth/missing-password' : 'auth/missing-email']); (mail ? password : email).focus(); return; }
+    event.preventDefault(); const mail = email.value.trim(), word = password.value; if (!mail || !word) { tell(say(why[mail ? 'auth/missing-password' : 'auth/missing-email'])); (mail ? password : email).focus(); return; }
     work(async () => {
       if (page !== 'new') { close(await key((await signInWithEmailAndPassword(auth, mail, word)).user, {how: 'mail'})); return; }
       const {user} = await createUserWithEmailAndPassword(auth, mail, word), sent = await sendEmailVerification(user).then(() => true, () => false);
-      close(await key(user, {how: 'mail', said: sent ? 'Welcome! We have sent you a mail. Tap the link in it, so that we know the address is yours.' : 'Welcome! Your account is ready.'}));
+      close(await key(user, {how: 'mail', said: say(sent ? 'mail-welcome-sent' : 'mail-welcome')}));
     });
   };
-  $('.forgot').onclick = () => { const mail = email.value.trim(); if (!mail) { say('Type your email address first.'); email.focus(); return; } work(async () => { await sendPasswordResetEmail(auth, mail); say('', 'If ' + mail + ' has an account here, a mail with a link for a new password is on its way. Look in the spam folder too.'); }); };
-  form.oninput = () => say('');   // what was wrong is being put right
+  $('.forgot').onclick = () => { const mail = email.value.trim(); if (!mail) { tell(say('mail-address-first')); email.focus(); return; } work(async () => { await sendPasswordResetEmail(auth, mail); tell('', say('mail-link-sent', {mail})); }); };
+  form.oninput = () => tell('');   // what was wrong is being put right
   $('.turn').onclick = () => { if (!busy) turn(page === 'in' ? 'new' : 'in'); };
-  $('.show').onclick = event => { const hidden = password.type === 'password'; password.type = hidden ? 'text' : 'password'; event.target.textContent = hidden ? 'Hide' : 'Show'; password.focus(); };
+  $('.show').onclick = event => { const hidden = password.type === 'password'; password.type = hidden ? 'text' : 'password'; event.target.textContent = say(hidden ? 'mail-hide' : 'mail-show'); password.focus(); };
   $('.cancel').onclick = () => { if (!busy) close({trouble: ''}); };
   // The keys are for the form and not for the game. And the tap that opened it still sends a click after itself: that one must not press anything here, nor take the cursor out of the field
   for (const kind of ['keydown', 'keyup', 'keypress']) over.addEventListener(kind, event => { event.stopPropagation(); if (kind === 'keydown' && event.key === 'Escape') $('.cancel').click(); });

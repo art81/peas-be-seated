@@ -1,180 +1,40 @@
 <!DOCTYPE html>
+<!-- What stands at the game's old addresses: only the way to the new one. What this browser has kept here goes along. build.py puts the words in, and the logo beside it (Web/out/moved), and host.py (with the option "old") puts it on GitHub. -->
 <html lang="en"><head><meta charset="utf-8">
 <title>Peas Be Seated</title>
-<meta name="claude:search" content="Peas Be Seated is an original 3D restaurant time management game made in Unity. You play Beetrice, a beetroot waitress, seating and serving fruit and vegetable guests who eat human food like spaghetti and sushi. One little town full of restaurants, each with ten shifts, star goals and something new to do, a short practice for new players, endless shifts, upgrades, outfits for Beetrice and new floors, played by tapping and dragging on a phone held upright or with the mouse in a desktop window. Progress saves by itself, also in the middle of a shift, with an account or a save code to take it along to another device.">
-<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<link rel="icon" href="game/icon.png">
-<link rel="apple-touch-icon" href="game/icon.png">
+<meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Poppins:wght@600;800&display=swap">
 <style>
 :root { color-scheme: dark }
-html, body { margin: 0; height: 100%; background: #4d1f1c; color: #fff3d6; font: 600 16px/1.45 Poppins, system-ui, sans-serif; overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none; overscroll-behavior: none }
-/* The game fills the window, whatever its shape. It lays itself out: a phone held upright is filled edge to edge, and a wide
-   desktop window shows the whole room in the middle with the same buttons around it. */
-#app { position: fixed; inset: 0; height: 100dvh }
-canvas { width: 100%; height: 100%; display: block; outline: none }
-#load { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 22px; padding: 20px; text-align: center; background: #4d1f1c }
+html, body { margin: 0; min-height: 100% }
+body { min-height: 100vh; min-height: 100dvh; display: grid; place-content: center; justify-items: center; gap: 22px; padding: 24px; box-sizing: border-box; text-align: center; background: #4d1f1c; color: #fff3d6; font: 600 17px/1.45 Poppins, system-ui, sans-serif }
 h1 { margin: 0 }
 h1 img { display: block; width: min(86vw, 420px, 60vh); height: auto }
-#pod { display: flex; gap: 6px; background: #2c6b2b; border: 6px solid #3f8f3a; border-radius: 40px; padding: 8px 12px }
-#pod i, #pod b { display: block; width: 24px; height: 24px; border-radius: 50%; background: #1d4a1f }
-#pod b { background: #8fd14f; opacity: 0 }
-p { margin: 0; max-width: 320px }
-#note { color: #ffc83d }
+p { margin: 0; max-width: 340px; white-space: pre-line }
+#along { color: #ffc83d } #along:empty { display: none }
+a { display: inline-block; padding: 14px 34px; border-radius: 18px; background: #ffc83d; color: #3a1712; font-weight: 800; font-size: 21px; text-decoration: none; box-shadow: 0 5px 0 #b9851a }
+a:hover { background: #ffd566 } a:active { transform: translateY(3px); box-shadow: 0 2px 0 #b9851a } a:focus-visible { outline: 3px solid #fff3d6; outline-offset: 4px }
+small { font-size: 14px; color: #e9c9a8; user-select: all; overflow-wrap: anywhere }
 </style></head>
 <body>
-<div id="app">
-  <canvas id="c" tabindex="-1" aria-label="Peas Be Seated game"></canvas>
-  <div id="load">
-    <h1><img src="game/logo.webp" width="1024" height="679" alt="Peas Be Seated"></h1>
-    <div id="pod" role="progressbar" aria-label="Loading"></div>
-    <p id="msg"></p>
-    <p id="note" hidden>Engineering: every shift is open and lends you upgrades, and nothing is saved.</p>
-  </div>
-</div>
+<h1><img src="logo.webp" width="1024" height="679" alt="Peas Be Seated"></h1>
+<p id="says"></p>
+<p id="along"></p>
+<a id="go" href="https://peas-be-seated.web.app/" referrerpolicy="origin">Play the game</a>
+<small>peas-be-seated.web.app</small>
 <script>
-// Written by build.py: how many script files hold the art and sound ("data") and the program ("code"), how many bytes each of the two is packed and unpacked, and the size of the download.
-const BUILD = {data: 10, code: 2, dataBytes: [51117129, 270038394], codeBytes: [6186199, 24893633], megabytes: 71, made: '1 Jan 2027, 22:38', engineering: false, version: '337018435a'};
-window.peasVersion = BUILD.made;   // shown on the page Credits and privacy
-window.peasTests = BUILD.engineering;   // the testing tools are awake from the start (Game.Engineering). For players they are asleep, until an admin wakes them in Settings
-// The Firebase project for the accounts (Unity/Assets/Resources/account.json), or null as long as there is none. It is an address, not a secret: what protects the saves are the rules there.
-window.PEAS_ACCOUNT = {"apiKey": "AIzaSyCwIpk-Sp77i9LEtYZg8FtaI3ul0c4PfwA", "projectId": "peas-be-seated", "authDomain": "peas-be-seated.firebaseapp.com"};
-// What this page says itself, in every language: build.py takes it out of Unity/Assets/Resources/Words/loading.txt. The game notes down which language it is (Words.cs). Before that, it is the browser's.
-const WORDS = {"en":{"web-loading":"Setting the tables. The first visit downloads about {number} MB.","web-piece-lost":"a piece of it did not arrive. Check the connection and open the page again. ({address})","web-could-not-start":"The game could not start: {what}","web-stopped":"The game has stopped. Tap to go on. {what}","web-memory":"(The browser has taken its memory back.)","mail-wrong-pair":"That email and password don't go together. If you signed in with Google before, use the Google button.","mail-popup-blocked":"Your browser stopped the sign-in window. Allow pop-ups for this page and try again.","mail-no-connection":"There is no connection right now.","mail-browser-blocks":"This browser blocks what signing in needs. A private window?","mail-switched-off":"This account has been switched off.","mail-has-account":"This email has an account already. Sign in with your password, or with Google if you began that way.","mail-short-password":"The password needs at least 6 characters.","mail-easy-password":"That password is too easy to guess. Make it longer.","mail-no-password":"The password is missing.","mail-not-an-address":"That doesn't look like an email address.","mail-no-address":"Your email address is missing.","mail-too-many-tries":"Too many tries. Wait a few minutes, then try again.","mail-not-on":"Email sign-in isn't switched on yet. Use Google for now.","mail-email":"Email","mail-password":"Password","mail-show":"Show","mail-forgot":"Forgot your password?","mail-cancel":"Cancel","mail-sign-in":"Sign in","mail-new-here":"New here? Make an account","mail-new-account":"New account","mail-choose":"Choose a password with at least 6 characters.","mail-make":"Make my account","mail-have":"I have an account already","mail-delete-title":"Delete your account?","mail-delete-says":"Type your password to delete the account and the progress saved in it. That is for good.","mail-delete":"Delete it","mail-welcome-sent":"Welcome! We have sent you a mail. Tap the link in it, so that we know the address is yours.","mail-welcome":"Welcome! Your account is ready.","mail-address-first":"Type your email address first.","mail-one-moment":"One moment...","mail-hide":"Hide","mail-wrong-password":"That isn't the password of this account.","mail-other-trouble":"Signing in did not work ({what}). Try again in a moment.","mail-link-sent":"If {mail} has an account here, a mail with a link for a new password is on its way. Look in the spam folder too.","feedback-title":"What do you think?","feedback-says":"What is fun, what is annoying, what is broken?","feedback-goes":"It goes straight to the people who make the game, along with how your shifts went.","feedback-send":"Send","feedback-thank-you":"Sent. Thank you!","feedback-close":"Close","feedback-not-sent":"That wasn't sent. Your words are still there, so try again in a moment.","feedback-full":"We can't take another message right now. Please try again in a few days."},"es":{"web-loading":"Poniendo las mesas. La primera visita descarga unos {number} MB.","web-piece-lost":"no llegó una parte. Revisa la conexión y vuelve a abrir la página. ({address})","web-could-not-start":"El juego no pudo empezar: {what}","web-stopped":"El juego se detuvo. Toca para seguir. {what}","web-memory":"(El navegador recuperó su memoria.)","mail-wrong-pair":"Ese correo y esa contraseña no coinciden. Si antes entraste con Google, usa el botón de Google.","mail-popup-blocked":"Tu navegador bloqueó la ventana. Permite ventanas emergentes en esta página e inténtalo otra vez.","mail-no-connection":"Ahora mismo no hay conexión.","mail-browser-blocks":"Este navegador bloquea lo necesario para entrar. ¿Ventana privada?","mail-switched-off":"Esta cuenta está desactivada.","mail-has-account":"Este correo ya tiene cuenta. Entra con tu contraseña, o con Google si empezaste así.","mail-short-password":"La contraseña necesita al menos 6 caracteres.","mail-easy-password":"Esa contraseña es muy fácil de adivinar. Hazla más larga.","mail-no-password":"Falta la contraseña.","mail-not-an-address":"Eso no parece una dirección de correo.","mail-no-address":"Falta tu dirección de correo.","mail-too-many-tries":"Demasiados intentos. Espera unos minutos y prueba otra vez.","mail-not-on":"Entrar con correo aún no está activado. Por ahora, usa Google.","mail-email":"Correo","mail-password":"Contraseña","mail-show":"Mostrar","mail-forgot":"¿Olvidaste tu contraseña?","mail-cancel":"Cancelar","mail-sign-in":"Entrar","mail-new-here":"¿Primera vez? Crea una cuenta","mail-new-account":"Cuenta nueva","mail-choose":"Elige una contraseña de al menos 6 caracteres.","mail-make":"Crear mi cuenta","mail-have":"Ya tengo una cuenta","mail-delete-title":"¿Eliminar tu cuenta?","mail-delete-says":"Escribe tu contraseña para eliminar la cuenta y el progreso guardado en ella. Es para siempre.","mail-delete":"Eliminarla","mail-welcome-sent":"¡Hola! Te enviamos un correo. Toca el enlace para confirmar que la dirección es tuya.","mail-welcome":"¡Hola! Tu cuenta está lista.","mail-address-first":"Primero escribe tu dirección de correo.","mail-one-moment":"Un momento...","mail-hide":"Ocultar","mail-wrong-password":"Esa no es la contraseña de esta cuenta.","mail-other-trouble":"No se pudo entrar ({what}). Prueba otra vez en un momento.","mail-link-sent":"Si {mail} tiene una cuenta aquí, va en camino un correo con un enlace para una contraseña nueva. Mira también en el correo no deseado.","feedback-title":"¿Qué te parece?","feedback-says":"¿Qué es divertido, qué molesta, qué no funciona?","feedback-goes":"Va directo a quienes hacen el juego, junto con cómo fueron tus turnos.","feedback-send":"Enviar","feedback-thank-you":"Enviado. ¡Gracias!","feedback-close":"Cerrar","feedback-not-sent":"No se ha enviado. Tu texto sigue ahí: inténtalo de nuevo en un momento.","feedback-full":"Ahora mismo no podemos recibir otro mensaje. Inténtalo de nuevo dentro de unos días."},"fr":{"web-loading":"On met le couvert. La première visite télécharge environ {number} Mo.","web-piece-lost":"un morceau n’est pas arrivé. Vérifie la connexion et rouvre la page. ({address})","web-could-not-start":"Le jeu n’a pas pu démarrer : {what}","web-stopped":"Le jeu s’est arrêté. Touche pour continuer. {what}","web-memory":"(Le navigateur a repris sa mémoire.)","mail-wrong-pair":"Cet e-mail et ce mot de passe ne vont pas ensemble. Si tu passais par Google avant, utilise le bouton Google.","mail-popup-blocked":"Ton navigateur a bloqué la fenêtre de connexion. Autorise les pop-ups pour cette page et réessaie.","mail-no-connection":"Pas de connexion pour le moment.","mail-browser-blocks":"Ce navigateur bloque ce qu’il faut pour se connecter. Fenêtre privée ?","mail-switched-off":"Ce compte a été désactivé.","mail-has-account":"Cet e-mail a déjà un compte. Connecte-toi avec ton mot de passe, ou avec Google si tu as commencé comme ça.","mail-short-password":"Le mot de passe doit avoir au moins 6 caractères.","mail-easy-password":"Ce mot de passe est trop facile à deviner. Allonge-le.","mail-no-password":"Il manque le mot de passe.","mail-not-an-address":"Ça ne ressemble pas à une adresse e-mail.","mail-no-address":"Il manque ton adresse e-mail.","mail-too-many-tries":"Trop d’essais. Attends quelques minutes, puis réessaie.","mail-not-on":"La connexion par e-mail n’est pas encore activée. Utilise Google.","mail-email":"E-mail","mail-password":"Mot de passe","mail-show":"Afficher","mail-forgot":"Mot de passe oublié ?","mail-cancel":"Annuler","mail-sign-in":"Connexion","mail-new-here":"Première fois ? Crée un compte","mail-new-account":"Nouveau compte","mail-choose":"Choisis un mot de passe d’au moins 6 caractères.","mail-make":"Créer mon compte","mail-have":"J’ai déjà un compte","mail-delete-title":"Supprimer ton compte ?","mail-delete-says":"Tape ton mot de passe pour supprimer le compte et la progression qu’il contient. C’est définitif.","mail-delete":"Supprimer","mail-welcome-sent":"Bienvenue ! Nous t’avons envoyé un e-mail. Touche le lien qu’il contient pour confirmer que l’adresse est à toi.","mail-welcome":"Bienvenue ! Ton compte est prêt.","mail-address-first":"Tape d’abord ton adresse e-mail.","mail-one-moment":"Un instant...","mail-hide":"Masquer","mail-wrong-password":"Ce n’est pas le mot de passe de ce compte.","mail-other-trouble":"La connexion a échoué ({what}). Réessaie dans un instant.","mail-link-sent":"Si {mail} a un compte ici, un e-mail avec un lien pour un nouveau mot de passe est en route. Regarde aussi dans les spams.","feedback-title":"Qu’en penses-tu ?","feedback-says":"Qu’est-ce qui est amusant, agaçant ou cassé ?","feedback-goes":"Ça va droit à ceux qui font le jeu, avec le déroulement de tes services.","feedback-send":"Envoyer","feedback-thank-you":"C’est envoyé. Merci !","feedback-close":"Fermer","feedback-not-sent":"Ce n’est pas parti. Ton texte est encore là : réessaie dans un instant.","feedback-full":"Nous ne pouvons pas recevoir d’autre message pour le moment. Réessaie dans quelques jours."},"de":{"web-loading":"Wir decken die Tische. Der erste Besuch lädt etwa {number} MB herunter.","web-piece-lost":"Ein Teil ist nicht angekommen. Prüfe die Verbindung und öffne die Seite neu. ({address})","web-could-not-start":"Das Spiel konnte nicht starten: {what}","web-stopped":"Das Spiel hat gestoppt. Tippe zum Fortsetzen. {what}","web-memory":"(Der Browser hat seinen Speicher zurückgeholt.)","mail-wrong-pair":"E-Mail und Passwort passen nicht zusammen. Wenn du dich früher über Google angemeldet hast, nimm den Google-Knopf.","mail-popup-blocked":"Dein Browser hat das Anmeldefenster blockiert. Erlaube Pop-ups für diese Seite und versuch es wieder.","mail-no-connection":"Gerade gibt es keine Verbindung.","mail-browser-blocks":"Dieser Browser blockiert, was die Anmeldung braucht. Privates Fenster?","mail-switched-off":"Dieses Konto wurde deaktiviert.","mail-has-account":"Für diese E-Mail-Adresse gibt es schon ein Konto. Melde dich mit Passwort an oder über Google, falls du so angefangen hast.","mail-short-password":"Das Passwort braucht mindestens 6 Zeichen.","mail-easy-password":"Das Passwort ist zu leicht zu erraten. Mach es länger.","mail-no-password":"Das Passwort fehlt.","mail-not-an-address":"Das sieht nicht nach einer E-Mail-Adresse aus.","mail-no-address":"Deine E-Mail-Adresse fehlt.","mail-too-many-tries":"Zu viele Versuche. Versuch es in ein paar Minuten wieder.","mail-not-on":"Anmelden mit E-Mail geht noch nicht. Nimm vorerst Google.","mail-email":"E-Mail","mail-password":"Passwort","mail-show":"Zeigen","mail-forgot":"Passwort vergessen?","mail-cancel":"Abbrechen","mail-sign-in":"Anmelden","mail-new-here":"Neu hier? Konto anlegen","mail-new-account":"Neues Konto","mail-choose":"Wähle ein Passwort mit mindestens 6 Zeichen.","mail-make":"Konto anlegen","mail-have":"Ich habe schon ein Konto","mail-delete-title":"Dein Konto löschen?","mail-delete-says":"Gib dein Passwort ein, um das Konto und den darin gespeicherten Fortschritt zu löschen. Das gilt für immer.","mail-delete":"Konto löschen","mail-welcome-sent":"Willkommen! Du hast Post: Tippe auf den Link in der Mail, damit wir wissen, dass die Adresse dir gehört.","mail-welcome":"Willkommen! Dein Konto ist fertig.","mail-address-first":"Gib zuerst deine E-Mail-Adresse ein.","mail-one-moment":"Einen Moment...","mail-hide":"Verbergen","mail-wrong-password":"Das ist nicht das Passwort dieses Kontos.","mail-other-trouble":"Anmelden hat nicht geklappt ({what}). Versuch es gleich noch einmal.","mail-link-sent":"Falls {mail} hier ein Konto hat, ist eine Mail mit einem Link für ein neues Passwort unterwegs. Schau auch im Spam-Ordner nach.","feedback-title":"Wie findest du es?","feedback-says":"Was macht Spaß, was nervt, was geht nicht?","feedback-goes":"Es geht direkt an die Leute, die das Spiel machen, zusammen damit, wie deine Schichten gelaufen sind.","feedback-send":"Senden","feedback-thank-you":"Gesendet. Danke!","feedback-close":"Schließen","feedback-not-sent":"Das wurde nicht gesendet. Dein Text ist noch da, versuch es gleich noch einmal.","feedback-full":"Gerade können wir keine weitere Nachricht annehmen. Versuch es in ein paar Tagen noch einmal."},"pt":{"web-loading":"Arrumando as mesas. A primeira visita baixa cerca de {number} MB.","web-piece-lost":"uma parte dele não chegou. Verifique a conexão e abra a página de novo. ({address})","web-could-not-start":"O jogo não pôde começar: {what}","web-stopped":"O jogo parou. Toque para continuar. {what}","web-memory":"(O navegador tomou a memória de volta.)","mail-wrong-pair":"Esse e-mail e essa senha não combinam. Se você já entrou com o Google antes, use o botão do Google.","mail-popup-blocked":"Seu navegador bloqueou a janela de login. Permita pop-ups nesta página e tente de novo.","mail-no-connection":"Não há conexão no momento.","mail-browser-blocks":"Este navegador bloqueia o que o login precisa. Janela anônima?","mail-switched-off":"Esta conta foi desativada.","mail-has-account":"Este e-mail já tem uma conta. Entre com sua senha, ou com o Google, se você começou por lá.","mail-short-password":"A senha precisa de pelo menos 6 caracteres.","mail-easy-password":"Essa senha é fácil demais de adivinhar. Use uma mais longa.","mail-no-password":"Falta a senha.","mail-not-an-address":"Isso não parece um endereço de e-mail.","mail-no-address":"Falta seu endereço de e-mail.","mail-too-many-tries":"Tentativas demais. Espere alguns minutos e tente de novo.","mail-not-on":"O login por e-mail ainda não está ativado. Por enquanto, use o Google.","mail-email":"E-mail","mail-password":"Senha","mail-show":"Mostrar","mail-forgot":"Esqueceu a senha?","mail-cancel":"Cancelar","mail-sign-in":"Entrar","mail-new-here":"Primeira vez? Crie uma conta","mail-new-account":"Conta nova","mail-choose":"Escolha uma senha com pelo menos 6 caracteres.","mail-make":"Criar minha conta","mail-have":"Já tenho uma conta","mail-delete-title":"Excluir sua conta?","mail-delete-says":"Digite sua senha para excluir a conta e o progresso salvo nela. Isso é definitivo.","mail-delete":"Excluir","mail-welcome-sent":"Boas-vindas! Enviamos um e-mail para você. Toque no link dele, para sabermos que o endereço é seu.","mail-welcome":"Boas-vindas! Sua conta está pronta.","mail-address-first":"Primeiro digite seu endereço de e-mail.","mail-one-moment":"Um momento...","mail-hide":"Ocultar","mail-wrong-password":"Essa não é a senha desta conta.","mail-other-trouble":"Não foi possível entrar ({what}). Tente de novo daqui a pouco.","mail-link-sent":"Se {mail} tem uma conta aqui, um e-mail com um link para uma nova senha está a caminho. Olhe também na pasta de spam.","feedback-title":"O que você acha?","feedback-says":"O que é divertido, o que irrita, o que não funciona?","feedback-goes":"Vai direto para quem faz o jogo, junto com como foram seus turnos.","feedback-send":"Enviar","feedback-thank-you":"Enviado. Obrigado!","feedback-close":"Fechar","feedback-not-sent":"Não foi enviado. Seu texto continua aí: tente de novo daqui a pouco.","feedback-full":"Agora não podemos receber outra mensagem. Tente de novo daqui a alguns dias."}};
-window.peasSay = (name, fill = {}) => {
-  let kept = ''; try { kept = localStorage.getItem('peas.language'); } catch (e) { /* a viewer that remembers nothing */ }
-  const row = WORDS[kept] || WORDS[(navigator.language || '').slice(0, 2)] || WORDS.en || {};
-  return Object.entries(fill).reduce((text, [hole, what]) => text.replace('{' + hole + '}', () => what), row[name] || name);
-};
-
-{
-  // Shown inside a page from another address? There every version of the game has an address of its own. At the game's own address the files keep their names, so each asks for its version:
-  // otherwise a browser that still has some of the last one would put two halves together that don't fit.
-  let framed = window.top !== window.self; try { framed = framed && window.top.location.host !== location.host; } catch (e) { /* it may not even ask */ }
-  const file = name => 'game/' + name + (framed || !BUILD.version ? '' : '?v=' + BUILD.version);
-
-  // A tab can stay open for days, and a browser may hand out a page it has kept, so somebody could go on with old mistakes in the game. So the page asks for the number of the newest version when it is opened, and whenever somebody comes back to it.
-  // If it is another one, everything starts over with that: right away while it is still loading, and later as soon as the game says that nobody is in the middle of something (Game.Renew). Once for each version: should the old page come back again, that has to do.
-  const download = window.fetch.bind(window);
-  const look = async () => {
-    if (framed || !BUILD.version || BUILD.engineering || document.hidden || window.peasNewer) return;
-    try {
-      const found = /engineering: false, version: '(\w+)'/.exec(await (await download('./?look=' + Date.now(), {cache: 'no-store'})).text());
-      if (!found || found[1] === BUILD.version || sessionStorage.getItem('peas-newer') === found[1]) return;
-      await download(location.pathname, {cache: 'reload'}); window.peasNewer = found[1];   // the browser has the new page before the game hears of it: so starting over takes no time in which a shift could begin
-    } catch (e) { /* no connection, or a browser that keeps nothing: the game goes on as it is */ }
-  };
-  window.peasRenew = () => { sessionStorage.setItem('peas-newer', window.peasNewer); window.peasNewer = ''; location.reload(); };
-  document.addEventListener('visibilitychange', look); look().then(() => { if (window.peasNewer && document.getElementById('load')) window.peasRenew(); });
-
-  const $ = id => document.getElementById(id);
-  const canvas = $('c'), pod = $('pod'), message = $('msg');
-
-  // The loading bar is a pea pod: eight peas that light up one by one. It goes by time: what has gone by against what is likely still to come,
-  // because Unity says "nine tenths" as soon as it has its files, and then needs seconds to start. expect() is told how many seconds are left,
-  // as often as there is a better guess. In between the browser moves the peas by itself, also while the start keeps this page busy.
-  pod.innerHTML = '<i><b></b></i>'.repeat(8);
-  const clock = () => performance.now() / 1000, opened = clock();
-  let share = 0, asked = opened, need = 20;
-  const expect = left => {
-    const now = clock(); share = Math.min(.97, share + (1 - share) * (now - asked) / need); asked = now; need = Math.max(left, .5);
-    const whole = need / (1 - share);   // how long all eight would take at this pace
-    [...pod.children].forEach((pea, i) => {
-      const lamp = pea.firstChild, wait = Math.max(0, i / 8 - share) * whole, on = Math.min(1, Math.max(0, share * 8 - i));
-      lamp.getAnimations().forEach(a => a.cancel());
-      lamp.animate({opacity: [on, 1]}, {delay: wait * 1000, duration: (1 - on) * whole / 8 * 1000, fill: 'both'});
-    });
-    pod.setAttribute('aria-valuenow', Math.round(share * 100));
-  };
-  // How long this computer needs to unpack the files and to start, from the last visit. The first time it is a guess, put right after the unpacking.
-  let last = [1.5, 0]; try { last = JSON.parse(localStorage.getItem('peas-start')) || last; } catch (e) { /* a viewer that remembers nothing */ }
-  const starting = unpacking => last[1] || 2.5 + 1.5 * unpacking;
-  const cover = $('load');
-  // After the start this page is gone, so it comes back, and a tap opens the game again. Everything is written down by then, the shift too.
-  const fail = why => {
-    message.textContent = peasSay(window.game ? 'web-stopped' : 'web-could-not-start', {what: String(why && why.message || why).slice(0, 160)});
-    if (!cover.isConnected) { pod.remove(); cover.onclick = () => location.reload(); document.body.append(cover); }
-  };
-  canvas.addEventListener('webglcontextlost', () => { if (window.game) fail(peasSay('web-memory')); });
-  message.textContent = peasSay('web-loading', {number: BUILD.megabytes});
-  $('note').hidden = !BUILD.engineering;
-
-  // The art, the sound and the program travel inside ordinary script files, because some viewers are not sent raw data files.
-  // Each one holds a piece of a file packed with zstd, as text (13 bits in two of 91 letters, see build.py), and puts it in PEAS.data[n] or PEAS.code[n].
-  window.PEAS = {data: [], code: []};
-  // On a shaky connection a piece gets lost now and then, so each has four goes before the game gives up.
-  const addScript = (url, goes = 4) => new Promise((done, failed) => {
-    const tag = document.createElement('script');
-    tag.src = url; tag.onload = () => { tag.remove(); done(); }; tag.onerror = () => { tag.remove(); if (goes > 1) setTimeout(() => addScript(url, goes - 1).then(done, failed), (5 - goes) * 2000); else failed(peasSay('web-piece-lost', {address: url})); };
-    document.body.append(tag);
-  });
-  const worth = new Uint8Array(127);
-  for (let c = 33, n = 0; c < 127; c++) if (c !== 34 && c !== 39 && c !== 92) worth[c] = n++;
-  const unpack = async name => {
-    const [packed, size] = BUILD[name + 'Bytes'], bytes = new Uint8Array(packed + 16); let o = 0;
-    for (const text of window.PEAS[name]) {
-      for (let i = 0, held = 0, bits = 0; i < text.length; i += 2) {
-        held |= (worth[text.charCodeAt(i)] + 91 * worth[text.charCodeAt(i + 1)]) << bits;
-        for (bits += 13; bits >= 8; bits -= 8) { bytes[o++] = held; held >>>= 8; }
-      }
-      await new Promise(done => setTimeout(done));   // let the browser draw in between
-    }
-    window.PEAS[name] = null;
-    const all = window.unzstd(bytes.subarray(0, packed), size);
-    return name === 'data' ? window.uncomb(all) : all;   // the models in it were put in an order that packs well
-  };
-
-  // Unity asks for its two big files by name. It is handed the unpacked bytes in place of a download.
-  const files = {};
-  window.fetch = (what, ...rest) => {
-    const name = String(what && what.url || what).split('/').pop(), given = files[name];
-    if (!given) return download(what, ...rest);
-    delete files[name];   // Unity keeps a copy of its own for as long as the game runs, and on a phone there is no room for two
-    return Promise.resolve(new Response(given.bytes, {headers: {'Content-Type': given.type, 'Content-Length': String(given.bytes.length)}}));
-  };
-
-  // How often this browser lets a page draw. A phone that saves its battery says 30 times a second, and then the game mustn't think that it is too slow (Sharpness.cs). While it loads there are gaps too, so the short waits count.
-  const waits = []; let drew = 0; const beat = now => { if (drew) waits.push(now - drew); drew = now; if ($('load')) requestAnimationFrame(beat); }; requestAnimationFrame(beat);
-  window.peasBeat = () => waits.length < 20 ? 0 : waits.sort((a, b) => a - b)[waits.length >> 2] / 1000;
-
-  const packs = [];
-  for (let i = 1; i <= BUILD.data; i++) packs.push(file('data' + i + '.js'));
-  for (let i = 1; i <= BUILD.code; i++) packs.push(file('code' + i + '.js'));
-  // Three at a time: as fast as all at once, but then they don't all arrive together at the very end. One that is on its way counts as half there.
-  const total = packs.length, atOnce = 3; let arrived = 0, begun;
-  const guess = () => { const there = arrived + Math.min(atOnce, total - arrived) / 2, spent = clock() - opened; expect((arrived ? spent / there * (total - there) : Math.max(12 - spent, spent * (total / atOnce - 1))) + last[0] + starting(last[0])); };
-  const some = async () => { while (packs.length) { await addScript(packs.shift()); arrived++; guess(); } };
-  guess(); const guessing = setInterval(guess, 500);
-  Promise.all([addScript(file('unzstd.js')), addScript(file('loader.js')), ...[...Array(atOnce)].map(some)])
-    .then(async () => {
-      clearInterval(guessing); begun = clock(); expect(last[0] + starting(last[0]));
-      files['peas.data'] = {bytes: await unpack('data'), type: 'application/octet-stream'};
-      files['peas.wasm'] = {bytes: await unpack('code'), type: 'application/wasm'};
-      last[0] = clock() - begun; begun = clock(); expect(starting(last[0]));
-      return createUnityInstance(canvas, {
-        dataUrl: 'peas.data', frameworkUrl: file('framework.js'), codeUrl: 'peas.wasm', streamingAssetsUrl: 'StreamingAssets',
-        companyName: 'Peas Be Seated', productName: 'Peas Be Seated', productVersion: '1.0',
-        // every dot of the screen to begin with; Picture.cs takes over once the game runs
-        devicePixelRatio: window.devicePixelRatio || 1, matchWebGLToCanvasSize: true,
-        showBanner: (text, kind) => { if (kind === 'error') fail(text); },
-      });
-    })
-    .then(game => {
-      window.game = game; cover.remove();
-      if (window.PEAS_ACCOUNT && !framed && !window.peasSignIn) import('./' + file('signin.js')).catch(() => { /* no connection to Google: then the game has no sign-in button this time, and everything else works */ });
-      if (window.PEAS_ACCOUNT && !framed) import('./' + file('feedback.js'));
-      // The sheet to write to us on, the same as in our other projects, in the game's words and colors. key: gives {uid, token} once the game has passed them
-      window.peasWrite = (server, project, about, key) => Feedback.open({
-        server, project, about: () => about,
-        who: async () => { for (let n = 0; n < 200 && !key(); n++) await new Promise(done => setTimeout(done, 100)); if (!key()?.token) throw Error('no key'); return key(); },
-        words: {title: peasSay('feedback-title'), ask: peasSay('feedback-says'), goes: peasSay('feedback-goes'), send: peasSay('feedback-send'), cancel: peasSay('mail-cancel'), close: peasSay('feedback-close'), thanks: peasSay('feedback-thank-you'), failed: peasSay('feedback-not-sent'), full: peasSay('feedback-full')},
-        look: {paper: '#fff3d6', ink: '#3a1d16', soft: '#5c3a2b', edge: '#b08f6f', field: '#fffaf0', go: '#ffc83d', goInk: '#3a1d16', plain: '#ecd3a0', bad: '#b02a1b', font: 'Poppins, system-ui, sans-serif'},
-      });
-      try { localStorage.setItem('peas-start', JSON.stringify([last[0], clock() - begun])); } catch (e) { /* then it guesses again next time */ }
-    })
-    .catch(fail);
-
-  document.addEventListener('gesturestart', event => event.preventDefault());
-}
+// A tab in which the game is still open asks this address for the newest version (look, in Web/index.html), finds this line, and comes here as soon as no shift is going on.
+const BUILD = {engineering: false, version: 'moved'};
+const WORDS = {"en":{"moved-says":"The restaurant has moved.\nSame peas, new address.","moved-along":"Your progress comes along.","moved-sign-in":"Your progress comes along. Sign in once more there, so that it stays in your account.","moved-go":"Play the game"},"es":{"moved-says":"El restaurante se ha mudado.\nLos mismos guisantes, nueva dirección.","moved-along":"Tu progreso va contigo.","moved-sign-in":"Tu progreso va contigo. Inicia sesión allí otra vez para que siga en tu cuenta.","moved-go":"Jugar"},"fr":{"moved-says":"Le restaurant a déménagé.\nMêmes petits pois, nouvelle adresse.","moved-along":"Ta progression t’accompagne.","moved-sign-in":"Ta progression t’accompagne. Connecte-toi encore une fois là-bas pour qu’elle reste dans ton compte.","moved-go":"Jouer"},"de":{"moved-says":"Das Restaurant ist umgezogen.\nDieselben Erbsen, neue Adresse.","moved-along":"Dein Fortschritt kommt mit.","moved-sign-in":"Dein Fortschritt kommt mit. Melde dich dort noch einmal an, damit er in deinem Konto bleibt.","moved-go":"Zum Spiel"},"pt":{"moved-says":"O restaurante se mudou.\nAs mesmas ervilhas, endereço novo.","moved-along":"Seu progresso vai junto.","moved-sign-in":"Seu progresso vai junto. Entre de novo lá para que ele continue na sua conta.","moved-go":"Jogar"}};
+const kept = name => { try { return localStorage.getItem('peas.' + name) || ''; } catch (e) { return ''; } };
+const row = WORDS[kept('language')] || WORDS[(navigator.language || '').slice(0, 2)] || WORDS.en;
+const player = kept('player'), shift = kept('shift'), go = document.getElementById('go');
+let signedIn = false; try { signedIn = !!JSON.parse(kept('account') || '{}').uid; } catch (e) { /* then they sign in there */ }
+document.getElementById('says').textContent = row['moved-says'];
+document.getElementById('along').textContent = player && row[signedIn ? 'moved-sign-in' : 'moved-along'];
+go.textContent = row['moved-go'];
+// The new page can't look into this one's storage, so what lies there goes behind the "#", which no server gets to see. The key to an account stays here: it has no business in an address.
+if (player) go.href += '#moved=' + encodeURIComponent(JSON.stringify({player, shift, signedIn}));
+if (window.top !== window.self) go.target = '_blank';
 </script>
 </body></html>

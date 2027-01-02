@@ -46,7 +46,7 @@ const STYLE = `
 .peas-mail p { margin: 0; max-width: none; font-size: .84em; text-align: center } .peas-mail p:empty { display: none } .peas-mail .wrong { color: #b02a1b }
 .peas-mail label { display: grid; gap: .2em; font-size: .84em; color: #5c3a2b }
 .peas-mail input { width: 100%; box-sizing: border-box; margin: 0; padding: .55em .7em; border: 2px solid #b08f6f; border-radius: .7em; background: #fffaf0; color: #3a1d16; color-scheme: light; font: inherit; font-size: max(16px, 1.15em); user-select: text; -webkit-user-select: text }
-.peas-mail textarea { width: 100%; box-sizing: border-box; height: 9.5em; margin: 0; padding: .55em .7em; resize: none; border: 2px solid #b08f6f; border-radius: .7em; background: #fffaf0; color: #3a1d16; color-scheme: light; font: inherit; font-size: max(16px, 1em); user-select: text; -webkit-user-select: text } .peas-mail textarea:focus-visible, .peas-mail input:focus-visible, .peas-mail button:focus-visible { outline: 3px solid #1f8f8a; outline-offset: 1px } .peas-mail input:read-only { background: #f0dfb8; border-color: transparent }
+.peas-mail input:focus-visible, .peas-mail button:focus-visible { outline: 3px solid #1f8f8a; outline-offset: 1px } .peas-mail input:read-only { background: #f0dfb8; border-color: transparent }
 .peas-mail span { position: relative; display: block } .peas-mail span input { padding-right: 4.4em } .peas-mail span button { position: absolute; right: .3em; top: 50%; transform: translateY(-50%); padding: .5em .7em; font-size: .95em }
 .peas-mail button { appearance: none; border: 0; border-radius: .9em; padding: .6em; background: none; color: #5c3a2b; font: inherit; font-size: .9em; cursor: pointer }
 .peas-mail .go { background: #ffc83d; color: #3a1d16; font-size: 1.15em; font-weight: 800; box-shadow: 0 4px 0 #3a1d16; margin-bottom: 4px } .peas-mail .go:active { transform: translateY(3px); box-shadow: 0 1px 0 #3a1d16 } .peas-mail .go[disabled] { opacity: .6 } .peas-mail .end { background: #d9402f; color: #fff3d6 }
@@ -60,7 +60,7 @@ const PAGES = {   // title, what it says, the button, and the way to the other p
   new: ['mail-new-account', 'mail-choose', 'mail-make', 'mail-have'],
   end: ['mail-delete-title', 'mail-delete-says', 'mail-delete', ''],
 };
-// What both forms need. The keys are for the form and not for the game. And the tap that opened it still sends a click after itself: that one must not press anything here, nor take the cursor out of the field
+// What the form lies on. The keys are for the form and not for the game. And the tap that opened it still sends a click after itself: that one must not press anything here, nor take the cursor out of the field
 const sheet = (inside, cancel) => {
   if (!document.getElementById('peas-mail')) document.head.append(Object.assign(document.createElement('style'), {id: 'peas-mail', textContent: STYLE}));
   const over = Object.assign(document.createElement('div'), {className: 'peas-mail', innerHTML: inside}), form = over.firstElementChild;
@@ -68,15 +68,6 @@ const sheet = (inside, cancel) => {
   form.style.pointerEvents = 'none'; setTimeout(() => form.style.pointerEvents = '', 350); over.addEventListener('mousedown', event => { if (event.target === over) event.preventDefault(); });
   return over;
 };
-// A sheet to write on to whoever makes the game. draft: what stands there already. It gives back the words; sending them is the game's part (Cloud.Say).
-const MOST = 500;   // as many letters as Cloud.Longest
-window.peasWrite = draft => new Promise(done => {
-  const over = sheet(`<form novalidate><h2>${say('feedback-title')}</h2><p>${say('feedback-says')}</p><textarea name="words" maxlength="${MOST}" aria-label="${say('feedback-title')}"></textarea><p class="left"></p><button class="go">${say('feedback-send')}</button><button type="button" class="more cancel">${say('mail-cancel')}</button></form>`, () => close(''));
-  const form = over.firstElementChild, {words} = form.elements, close = text => { over.remove(); done({trouble: '', words: text}); };
-  const count = () => { form.querySelector('.left').textContent = `${words.value.length} / ${MOST}`; form.querySelector('.go').disabled = !words.value.trim(); };
-  form.onsubmit = event => { event.preventDefault(); if (words.value.trim()) close(words.value.trim()); };
-  form.querySelector('.cancel').onclick = () => close(''); words.oninput = count; words.value = draft; count(); document.body.append(over); words.focus();
-});
 // who: the email address that stands there already. end: the account is to be deleted, so it has to be this one.
 window.peasMail = (who, end) => new Promise(done => {
   const over = sheet(FORM(), () => $('.cancel').click()), form = over.firstElementChild, $ = name => form.querySelector(name), {email, password} = form.elements;
